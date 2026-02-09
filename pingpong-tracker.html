@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Ping Pong Tracker</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    :root { --bg: #080808; --card: #141414; --border: #2a1a1a; --border2: #3d2020; --text: #e8dede; --muted: #a08888; --dim: #6b4a4a; --blue: #dc2626; --blue2: #b91c1c; --green: #4ade80; --red: #f87171; --orange: #f97316; --yellow: #facc15; --accent-light: #ff6b6b; }
+    html, body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; overscroll-behavior: none; min-height: 100vh; }
+
+    /* Layout */
+    .header { background: linear-gradient(135deg, #1a0808, #0d0000, var(--bg)); padding: 16px; border-bottom: 1px solid #2a0a0a; }
+    .header-inner { max-width: 600px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+    .logo { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #dc2626, #7f1d1d); box-shadow: 0 0 12px rgba(220,38,38,.4); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+    .header h1 { font-size: 18px; font-weight: 700; color: white; }
+    .header small { font-size: 11px; color: var(--dim); }
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #0c0c0c; border-top: 1px solid #2a0a0a; display: flex; z-index: 40; }
+    .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 8px 2px; gap: 2px; color: var(--dim); cursor: pointer; font-size: 10px; font-weight: 500; border: none; background: none; transition: color .15s; }
+    .nav-item.active { color: var(--blue); }
+    .nav-item:active { background: rgba(255,255,255,.03); }
+    .nav-item svg { width: 22px; height: 22px; }
+    .page { padding: 16px 16px 90px; max-width: 600px; margin: 0 auto; }
+    .page-title { font-size: 22px; font-weight: 700; color: white; margin-bottom: 16px; }
+
+    /* Cards & Inputs */
+    .card { background: var(--card); border-radius: 12px; border: 1px solid var(--border); }
+    .card-glow { box-shadow: 0 0 20px rgba(220,38,38,.15); }
+    .input { background: var(--bg); border: 1px solid var(--border2); border-radius: 10px; color: var(--text); padding: 12px 14px; width: 100%; font-size: 16px; transition: border-color .2s; }
+    .input:focus { border-color: var(--blue); outline: none; box-shadow: 0 0 0 3px rgba(220,38,38,.2); }
+    select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; }
+    .score-input { font-size: 36px; font-weight: 800; text-align: center; padding: 16px 8px; border-radius: 16px; background: var(--bg); border: 2px solid var(--border2); color: white; width: 100%; }
+    .score-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(220,38,38,.2); outline: none; }
+
+    /* Buttons */
+    .btn { padding: 10px 16px; border-radius: 10px; font-weight: 600; font-size: 14px; border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: all .15s; }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: linear-gradient(135deg, var(--blue), var(--blue2)); color: white; }
+    .btn-secondary { background: #1a1010; border: 1px solid var(--border2); color: var(--text); }
+    .btn-secondary.active { background: var(--blue); border-color: var(--blue); color: white; }
+    .btn-icon { background: none; border: none; color: var(--dim); cursor: pointer; padding: 4px; display: flex; }
+    .btn-icon:hover { color: var(--red); }
+
+    /* Badges */
+    .badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+    .badge-green { background: rgba(34,197,94,.15); color: var(--green); }
+    .badge-blue { background: rgba(220,38,38,.15); color: #ff6b6b; }
+    .badge-yellow { background: rgba(234,179,8,.15); color: var(--yellow); }
+
+    /* Rankings */
+    .rank-1 { background: linear-gradient(135deg, rgba(220,38,38,.12), rgba(220,38,38,.04)); border-color: rgba(220,38,38,.35) !important; box-shadow: 0 0 15px rgba(220,38,38,.08); }
+    .rank-2 { background: linear-gradient(135deg, rgba(192,192,192,.08), rgba(192,192,192,.03)); border-color: rgba(192,192,192,.2) !important; }
+    .rank-3 { background: linear-gradient(135deg, rgba(205,127,50,.08), rgba(205,127,50,.03)); border-color: rgba(205,127,50,.2) !important; }
+
+    /* Modal */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
+    .modal-sheet { width: 100%; max-width: 500px; border-radius: 20px 20px 0 0; max-height: 85vh; overflow-y: auto; }
+    @media (min-width: 640px) { .modal-overlay { align-items: center; } .modal-sheet { border-radius: 16px; margin: 20px; } }
+    .sheet-handle { width: 40px; height: 4px; border-radius: 2px; background: var(--border2); margin: 0 auto 16px; }
+
+    /* Animations */
+    .fade-in { animation: fadeIn .25s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .slide-up { animation: slideUp .3s ease-out; }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+    .elo-up { color: var(--green); } .elo-down { color: var(--red); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .flex-col { display: flex; flex-direction: column; }
+    .gap-6 { gap: 6px; } .gap-8 { gap: 8px; } .gap-12 { gap: 12px; }
+    .mb-12 { margin-bottom: 12px; } .mb-16 { margin-bottom: 16px; }
+    .hidden { display: none !important; }
+    .empty { text-align: center; padding: 48px 20px; color: var(--border2); }
+    .empty-icon { font-size: 48px; margin-bottom: 12px; }
+    .empty-title { font-size: 16px; font-weight: 600; color: var(--muted); }
+    .empty-sub { font-size: 13px; margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; padding: 4px 6px; color: var(--dim); font-size: 11px; }
+    td { padding: 6px; }
+    .export-bar { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 12px; }
+    .export-bar .btn { font-size: 12px; padding: 6px 12px; }
+    ::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+    /* Red light effect inspired by the reference image */
+    .header::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 120px; pointer-events: none;
+      background: radial-gradient(ellipse at 50% 0%, rgba(220,38,38,.12) 0%, rgba(180,20,20,.05) 40%, transparent 70%);
+    }
+    .header { position: relative; overflow: hidden; }
+    .header::after {
+      content: ''; position: absolute; top: -30px; left: 50%; transform: translateX(-50%); width: 200px; height: 60px;
+      background: radial-gradient(ellipse, rgba(255,80,80,.15) 0%, transparent 70%); filter: blur(20px); pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8"><circle cx="17" cy="7" r="3"/><path d="M3 21l8-8m-5 5l3-3M7.5 12.5C4.5 9.5 3 6 5 4s5.5-.5 8.5 2.5"/></svg></div>
+    <div>
+      <h1>Ping Pong Tracker</h1>
+      <small id="stats-line">0 players &middot; 0 matches</small>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Pages ─── -->
+<div id="page-rankings" class="page fade-in"></div>
+<div id="page-match" class="page fade-in hidden"></div>
+<div id="page-players" class="page fade-in hidden"></div>
+<div id="page-history" class="page fade-in hidden"></div>
+<div id="page-tournaments" class="page fade-in hidden"></div>
+<div id="page-h2h" class="page fade-in hidden"></div>
+
+<!-- ─── Modal container ─── -->
+<div id="modal-root"></div>
+
+<!-- ─── Bottom Nav ─── -->
+<nav class="bottom-nav" id="bottom-nav">
+  <button class="nav-item active" data-tab="rankings">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 010-5H6m12 5h1.5a2.5 2.5 0 000-5H18M6 9v5a6 6 0 0012 0V9M6 9h12M9 21h6m-3-3v3"/></svg>
+    <span>Rankings</span>
+  </button>
+  <button class="nav-item" data-tab="match">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16" fill="currentColor" stroke="none"/></svg>
+    <span>New Game</span>
+  </button>
+  <button class="nav-item" data-tab="players">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2m22-4v2m-7-9a4 4 0 11-8 0 4 4 0 018 0zm8 0a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+    <span>Players</span>
+  </button>
+  <button class="nav-item" data-tab="history">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    <span>History</span>
+  </button>
+  <button class="nav-item" data-tab="tournaments">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="8.5" y="14" width="7" height="7" rx="1"/><path d="M6.5 10v2h11v-2M12 12v2"/></svg>
+    <span>Tourneys</span>
+  </button>
+  <button class="nav-item" data-tab="h2h">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 8v8m-8-4v4m4-12v12"/></svg>
+    <span>H2H</span>
+  </button>
+</nav>
+
+<script>
+// ─── Data Layer (localStorage) ───
+const DB_KEY = 'pingpong_tracker_data';
+
+function loadDB() {
+  try { return JSON.parse(localStorage.getItem(DB_KEY)) || { players: [], matches: [], tournaments: [] }; }
+  catch { return { players: [], matches: [], tournaments: [] }; }
+}
+function saveDB(data) { localStorage.setItem(DB_KEY, JSON.stringify(data)); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+// ─── ELO ───
+function calcElo(p1, p2, s1, s2) {
+  const K = 32;
+  const e1 = 1 / (1 + Math.pow(10, (p2.elo - p1.elo) / 400));
+  const e2 = 1 / (1 + Math.pow(10, (p1.elo - p2.elo) / 400));
+  const w1 = s1 > s2 ? 1 : 0, w2 = 1 - w1;
+  const new1 = Math.round(p1.elo + K * (w1 - e1));
+  const new2 = Math.round(p2.elo + K * (w2 - e2));
+  return { newElo1: new1, newElo2: new2, delta1: new1 - p1.elo, delta2: new2 - p2.elo };
+}
+
+function recordMatchResult(data, p1Id, p2Id, score1, score2, tournamentId) {
+  const p1 = data.players.find(p => p.id === p1Id);
+  const p2 = data.players.find(p => p.id === p2Id);
+  if (!p1 || !p2) return null;
+
+  const { newElo1, newElo2, delta1, delta2 } = calcElo(p1, p2, score1, score2);
+  p1.elo = newElo1; p2.elo = newElo2;
+
+  if (score1 > score2) {
+    p1.wins++; p2.losses++;
+    p1.streak = p1.streak > 0 ? p1.streak + 1 : 1;
+    p2.streak = p2.streak < 0 ? p2.streak - 1 : -1;
+  } else {
+    p2.wins++; p1.losses++;
+    p2.streak = p2.streak > 0 ? p2.streak + 1 : 1;
+    p1.streak = p1.streak < 0 ? p1.streak - 1 : -1;
+  }
+  p1.bestStreak = Math.max(p1.bestStreak || 0, p1.streak);
+  p2.bestStreak = Math.max(p2.bestStreak || 0, p2.streak);
+
+  const match = {
+    id: uid(), player1Id: p1Id, player2Id: p2Id,
+    player1Name: p1.name, player2Name: p2.name,
+    score1, score2, winnerId: score1 > score2 ? p1Id : p2Id,
+    eloDelta1: delta1, eloDelta2: delta2,
+    tournamentId: tournamentId || null,
+    playedAt: new Date().toISOString()
+  };
+  data.matches.push(match);
+  saveDB(data);
+  return match;
+}
+
+// ─── Navigation ───
+let currentTab = 'rankings';
+const pages = ['rankings', 'match', 'players', 'history', 'tournaments', 'h2h'];
+
+function switchTab(tab) {
+  currentTab = tab;
+  pages.forEach(p => {
+    document.getElementById('page-' + p).classList.toggle('hidden', p !== tab);
+  });
+  document.querySelectorAll('.nav-item').forEach(n => {
+    n.classList.toggle('active', n.dataset.tab === tab);
+  });
+  render();
+}
+
+document.getElementById('bottom-nav').addEventListener('click', e => {
+  const btn = e.target.closest('.nav-item');
+  if (btn) switchTab(btn.dataset.tab);
+});
+
+// ─── Rendering ───
+function updateStats() {
+  const db = loadDB();
+  document.getElementById('stats-line').textContent = `${db.players.length} players \u00b7 ${db.matches.length} matches`;
+}
+
+function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  if (attrs) Object.entries(attrs).forEach(([k, v]) => {
+    if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
+    else el.setAttribute(k, v);
+  });
+  children.flat(Infinity).forEach(c => {
+    if (c == null || c === false) return;
+    el.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(c) : c);
+  });
+  return el;
+}
+
+function empty(emoji, text, sub) {
+  return h('div', { class: 'empty' },
+    h('div', { class: 'empty-icon' }, emoji),
+    h('div', { class: 'empty-title' }, text),
+    sub ? h('div', { class: 'empty-sub' }, sub) : null
+  );
+}
+
+function playerSelect(value, onChange, placeholder = 'Select...') {
+  const db = loadDB();
+  const sel = h('select', { class: 'input', onChange: e => onChange(e.target.value) },
+    h('option', { value: '' }, placeholder),
+    ...db.players.map(p => {
+      const opt = h('option', { value: p.id }, p.name);
+      if (p.id === value) opt.selected = true;
+      return opt;
+    })
+  );
+  return sel;
+}
+
+// ─── Rankings Page ───
+function renderRankings() {
+  const page = document.getElementById('page-rankings');
+  const db = loadDB();
+  const sorted = [...db.players].sort((a, b) => b.elo - a.elo);
+
+  page.innerHTML = '';
+  page.appendChild(h('div', { class: 'page-title' }, 'Leaderboard'));
+
+  // Export bar
+  const bar = h('div', { class: 'export-bar' },
+    h('button', { class: 'btn btn-secondary', onClick: exportJSON }, '\u{1F4E5} Export JSON'),
+    h('button', { class: 'btn btn-secondary', onClick: () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json'; inp.onchange = importJSON; inp.click(); } }, '\u{1F4E4} Import')
+  );
+  page.appendChild(bar);
+
+  if (!sorted.length) { page.appendChild(empty('\u{1F3C6}', 'No players yet', 'Add players to start tracking!')); return; }
+
+  const list = h('div', { class: 'flex-col gap-8' });
+  sorted.forEach((p, i) => {
+    const rc = i === 0 ? 'rank-1' : i === 1 ? 'rank-2' : i === 2 ? 'rank-3' : '';
+    const medal = i === 0 ? '\u{1F947}' : i === 1 ? '\u{1F948}' : i === 2 ? '\u{1F949}' : `#${i + 1}`;
+    const total = p.wins + p.losses;
+    const wr = total > 0 ? ((p.wins / total) * 100).toFixed(0) : 0;
+    const streakEl = p.streak > 0 ? h('span', { style: { color: 'var(--orange)', display: 'inline-flex', alignItems: 'center', gap: '2px' } },
+      '\u{1F525} ', String(p.streak)) : null;
+
+    list.appendChild(h('div', { class: `card ${rc}`, style: { padding: '14px', display: 'flex', alignItems: 'center', gap: '12px' } },
+      h('div', { style: { fontSize: '24px', width: '40px', textAlign: 'center', flexShrink: '0' } }, medal),
+      h('div', { style: { flex: '1', minWidth: '0' } },
+        h('div', { style: { fontWeight: '600', color: 'white', fontSize: '16px' } }, p.name),
+        h('div', { style: { fontSize: '12px', color: 'var(--muted)', display: 'flex', gap: '8px', marginTop: '3px', flexWrap: 'wrap' } },
+          h('span', { style: { color: 'var(--green)' } }, p.wins + 'W'),
+          h('span', { style: { color: 'var(--red)' } }, p.losses + 'L'),
+          h('span', null, wr + '%'),
+          streakEl
+        )
+      ),
+      h('div', { style: { textAlign: 'right', flexShrink: '0' } },
+        h('div', { style: { fontSize: '24px', fontWeight: '800', color: '#ff6b6b' } }, String(p.elo)),
+        h('div', { style: { fontSize: '10px', color: 'var(--dim)' } }, 'ELO')
+      )
+    ));
+  });
+  page.appendChild(list);
+}
+
+// ─── New Match Page ───
+let matchState = { p1: '', p2: '', s1: '', s2: '' };
+
+function renderMatch() {
+  const page = document.getElementById('page-match');
+  page.innerHTML = '';
+  page.appendChild(h('div', { class: 'page-title' }, 'Record a Game'));
+
+  const card = h('div', { class: 'card', style: { padding: '20px' } });
+
+  const selRow = h('div', { class: 'grid-2 mb-16' },
+    h('div', null,
+      h('label', { style: { fontSize: '12px', color: 'var(--muted)', marginBottom: '4px', display: 'block' } }, 'Player 1'),
+      playerSelect(matchState.p1, v => { matchState.p1 = v; })
+    ),
+    h('div', null,
+      h('label', { style: { fontSize: '12px', color: 'var(--muted)', marginBottom: '4px', display: 'block' } }, 'Player 2'),
+      playerSelect(matchState.p2, v => { matchState.p2 = v; })
+    )
+  );
+
+  const s1Input = h('input', { class: 'score-input', type: 'number', inputMode: 'numeric', min: '0', placeholder: '0', value: matchState.s1, onInput: e => { matchState.s1 = e.target.value; } });
+  const s2Input = h('input', { class: 'score-input', type: 'number', inputMode: 'numeric', min: '0', placeholder: '0', value: matchState.s2, onInput: e => { matchState.s2 = e.target.value; } });
+
+  const scoreRow = h('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: '8px', alignItems: 'center', marginBottom: '16px' } },
+    s1Input,
+    h('span', { style: { color: 'var(--border2)', fontSize: '20px', fontWeight: '700' } }, ':'),
+    s2Input
+  );
+
+  const errEl = h('p', { style: { color: 'var(--red)', fontSize: '13px', marginBottom: '12px', display: 'none' } });
+  const resultEl = h('div', { id: 'match-result' });
+
+  const submitBtn = h('button', { class: 'btn btn-primary', style: { width: '100%', padding: '14px', fontSize: '16px' }, onClick: () => {
+    errEl.style.display = 'none';
+    if (!matchState.p1 || !matchState.p2 || matchState.p1 === matchState.p2) { errEl.textContent = 'Select two different players'; errEl.style.display = 'block'; return; }
+    const sc1 = Number(matchState.s1), sc2 = Number(matchState.s2);
+    if (matchState.s1 === '' || matchState.s2 === '' || sc1 === sc2) { errEl.textContent = 'Enter valid scores (must differ)'; errEl.style.display = 'block'; return; }
+
+    const db = loadDB();
+    const m = recordMatchResult(db, matchState.p1, matchState.p2, sc1, sc2, null);
+    if (!m) { errEl.textContent = 'Players not found'; errEl.style.display = 'block'; return; }
+
+    matchState.s1 = ''; matchState.s2 = '';
+    updateStats();
+
+    resultEl.innerHTML = '';
+    const res = h('div', { class: 'card card-glow fade-in', style: { padding: '16px', marginTop: '12px', textAlign: 'center' } },
+      h('div', { style: { fontSize: '18px', fontWeight: '700', color: 'white', marginBottom: '6px' } },
+        `${m.player1Name} ${m.score1} \u2014 ${m.score2} ${m.player2Name}`
+      ),
+      h('div', { style: { fontSize: '13px' } },
+        h('span', { class: m.eloDelta1 > 0 ? 'elo-up' : 'elo-down' }, `${m.player1Name}: ${m.eloDelta1 > 0 ? '+' : ''}${m.eloDelta1}`),
+        ' \u2022 ',
+        h('span', { class: m.eloDelta2 > 0 ? 'elo-up' : 'elo-down' }, `${m.player2Name}: ${m.eloDelta2 > 0 ? '+' : ''}${m.eloDelta2}`)
+      )
+    );
+    resultEl.appendChild(res);
+    render(); // refresh selects
+  } }, 'Save Match');
+
+  card.append(selRow, scoreRow, errEl, submitBtn);
+  page.append(card, resultEl);
+}
+
+// ─── Players Page ───
+function renderPlayers() {
+  const page = document.getElementById('page-players');
+  const db = loadDB();
+  page.innerHTML = '';
+  page.appendChild(h('div', { class: 'page-title' }, 'Players'));
+
+  let nameVal = '';
+  const nameInput = h('input', { class: 'input', style: { flex: '1' }, placeholder: 'Player name...', onInput: e => { nameVal = e.target.value; } });
+  const errEl = h('p', { style: { color: 'var(--red)', fontSize: '13px', marginBottom: '8px', display: 'none' } });
+
+  const addPlayer = () => {
+    errEl.style.display = 'none';
+    if (!nameVal.trim()) return;
+    const db = loadDB();
+    if (db.players.find(p => p.name.toLowerCase() === nameVal.trim().toLowerCase())) {
+      errEl.textContent = 'Player already exists'; errEl.style.display = 'block'; return;
+    }
+    db.players.push({ id: uid(), name: nameVal.trim(), elo: 1000, wins: 0, losses: 0, streak: 0, bestStreak: 0, createdAt: new Date().toISOString() });
+    saveDB(db); nameInput.value = ''; nameVal = ''; updateStats(); renderPlayers();
+  };
+
+  nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') addPlayer(); });
+
+  const addBar = h('div', { class: 'card', style: { padding: '12px', marginBottom: '12px', display: 'flex', gap: '8px' } },
+    nameInput,
+    h('button', { class: 'btn btn-primary', onClick: addPlayer },
+      h('svg', { width: '18', height: '18', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', viewBox: '0 0 24 24' },
+        (() => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', 'M12 5v14m-7-7h14'); return p; })()
+      )
+    )
+  );
+  page.append(addBar, errEl);
+
+  if (!db.players.length) { page.appendChild(empty('\u{1F3D3}', 'No players yet', 'Add your first player above!')); return; }
+
+  const list = h('div', { class: 'flex-col gap-6' });
+  db.players.forEach(p => {
+    list.appendChild(h('div', { class: 'card', style: { padding: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' } },
+      h('div', null,
+        h('span', { style: { fontWeight: '600', color: 'white' } }, p.name),
+        h('span', { style: { color: 'var(--dim)', fontSize: '12px', marginLeft: '8px' } }, `ELO ${p.elo} \u00b7 ${p.wins}W ${p.losses}L`)
+      ),
+      h('button', { class: 'btn-icon', onClick: () => {
+        const db = loadDB(); db.players = db.players.filter(x => x.id !== p.id); saveDB(db); updateStats(); renderPlayers();
+      } },
+        (() => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', '18'); s.setAttribute('height', '18'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2'); s.setAttribute('viewBox', '0 0 24 24');
+          const pa = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pa.setAttribute('d', 'M18 6L6 18M6 6l12 12'); s.appendChild(pa); return s; })()
+      )
+    ));
+  });
+  page.appendChild(list);
+}
+
+// ─── History Page ───
+function renderHistory() {
+  const page = document.getElementById('page-history');
+  const db = loadDB();
+  const sorted = [...db.matches].reverse();
+  page.innerHTML = '';
+  page.appendChild(h('div', { class: 'page-title' }, 'Match History'));
+  if (!sorted.length) { page.appendChild(empty('\u{1F4CB}', 'No matches yet', 'Play some games first!')); return; }
+
+  const list = h('div', { class: 'flex-col gap-6' });
+  sorted.forEach(m => {
+    list.appendChild(h('div', { class: 'card', style: { padding: '12px' } },
+      h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+        h('div', { style: { flex: '1' } },
+          h('span', { style: { color: m.winnerId === m.player1Id ? 'var(--green)' : '#cbd5e1', fontWeight: m.winnerId === m.player1Id ? '600' : '400' } }, m.player1Name),
+          h('span', { style: { color: 'var(--dim)', margin: '0 6px', fontWeight: '700' } }, `${m.score1}\u2014${m.score2}`),
+          h('span', { style: { color: m.winnerId === m.player2Id ? 'var(--green)' : '#cbd5e1', fontWeight: m.winnerId === m.player2Id ? '600' : '400' } }, m.player2Name),
+          m.tournamentId ? h('span', { class: 'badge badge-yellow', style: { marginLeft: '6px' } }, 'T') : null
+        ),
+        h('span', { style: { fontSize: '11px', color: 'var(--border2)', flexShrink: '0', marginLeft: '8px' } }, new Date(m.playedAt).toLocaleDateString())
+      )
+    ));
+  });
+  page.appendChild(list);
+}
+
+// ─── Head to Head ───
+let h2hState = { p1: '', p2: '' };
+
+function renderH2H() {
+  const page = document.getElementById('page-h2h');
+  page.innerHTML = '';
+  page.appendChild(h('div', { class: 'page-title' }, 'Head to Head'));
+
+  const resultEl = h('div');
+
+  const card = h('div', { class: 'card', style: { padding: '16px' } },
+    h('div', { class: 'grid-2 mb-12' },
+      playerSelect(h2hState.p1, v => { h2hState.p1 = v; }, 'Player 1'),
+      playerSelect(h2hState.p2, v => { h2hState.p2 = v; }, 'Player 2')
+    ),
+    h('button', { class: 'btn btn-primary', style: { width: '100%' }, onClick: () => {
+      resultEl.innerHTML = '';
+      if (!h2hState.p1 || !h2hState.p2 || h2hState.p1 === h2hState.p2) return;
+      const db = loadDB();
+      const pa = db.players.find(p => p.id === h2hState.p1);
+      const pb = db.players.find(p => p.id === h2hState.p2);
+      const matches = db.matches.filter(m =>
+        (m.player1Id === h2hState.p1 && m.player2Id === h2hState.p2) ||
+        (m.player1Id === h2hState.p2 && m.player2Id === h2hState.p1)
+      );
+      const w1 = matches.filter(m => m.winnerId === h2hState.p1).length;
+      const w2 = matches.filter(m => m.winnerId === h2hState.p2).length;
+      const total = matches.length;
+
+      const barInner = [];
+      if (total > 0) {
+        barInner.push(h('div', { style: { width: `${(w1/total)*100}%`, background: '#dc2626', transition: 'width .3s' } }));
+        barInner.push(h('div', { style: { width: `${(w2/total)*100}%`, background: '#93c5fd', transition: 'width .3s' } }));
+      }
+
+      const recent = matches.slice(-5).reverse().map(m =>
+        h('div', { style: { fontSize: '12px', color: 'var(--muted)', padding: '4px 0' } },
+          `${m.player1Name} ${m.score1}\u2014${m.score2} ${m.player2Name}`,
+          h('span', { style: { color: 'var(--border2)', marginLeft: '8px' } }, new Date(m.playedAt).toLocaleDateString())
+        )
+      );
+
+      resultEl.appendChild(h('div', { class: 'card fade-in', style: { padding: '20px', marginTop: '12px', textAlign: 'center' } },
+        h('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: '12px', alignItems: 'center', marginBottom: '12px' } },
+          h('div', null, h('div', { style: { fontSize: '32px', fontWeight: '800', color: '#ff6b6b' } }, String(w1)), h('div', { style: { fontSize: '13px', color: 'var(--muted)' } }, pa?.name)),
+          h('div', { style: { color: 'var(--border2)', fontSize: '14px' } }, 'vs'),
+          h('div', null, h('div', { style: { fontSize: '32px', fontWeight: '800', color: '#ff6b6b' } }, String(w2)), h('div', { style: { fontSize: '13px', color: 'var(--muted)' } }, pb?.name))
+        ),
+        h('div', { style: { fontSize: '12px', color: 'var(--dim)', marginBottom: '10px' } }, `${total} matches`),
+        total > 0 ? h('div', { style: { height: '8px', borderRadius: '4px', overflow: 'hidden', background: 'var(--border)', display: 'flex' } }, ...barInner) : null,
+        recent.length ? h('div', { style: { marginTop: '14px' } }, ...recent) : null
+      ));
+    } }, 'Compare')
+  );
+  page.append(card, resultEl);
+}
+
+// ─── Tournaments ───
+let tournamentViewId = null;
+
+function renderTournaments() {
+  const page = document.getElementById('page-tournaments');
+  const db = loadDB();
+  page.innerHTML = '';
+
+  if (tournamentViewId) {
+    const t = db.tournaments.find(x => x.id === tournamentViewId);
+    if (t) { renderTournamentView(page, t); return; }
+    tournamentViewId = null;
+  }
+
+  const titleRow = h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' } },
+    h('div', { class: 'page-title', style: { margin: '0' } }, 'Tournaments'),
+    h('button', { class: 'btn btn-primary', style: { fontSize: '13px' }, onClick: showCreateTournament },
+      '+ New'
+    )
+  );
+  page.appendChild(titleRow);
+
+  if (!db.tournaments.length) { page.appendChild(empty('\u{1F3C6}', 'No tournaments', 'Create your first tournament!')); return; }
+
+  const list = h('div', { class: 'flex-col gap-8' });
+  [...db.tournaments].reverse().forEach(t => {
+    list.appendChild(h('div', { class: 'card', style: { padding: '14px', cursor: 'pointer' }, onClick: () => { tournamentViewId = t.id; renderTournaments(); } },
+      h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+        h('div', null,
+          h('div', { style: { fontWeight: '600', color: 'white' } }, t.name),
+          h('div', { style: { fontSize: '12px', color: 'var(--muted)', marginTop: '2px' } },
+            `${t.type === 'round-robin' ? 'Round Robin' : 'Single Elimination'} \u00b7 ${t.players.length} players`)
+        ),
+        h('span', { class: `badge ${t.status === 'active' ? 'badge-green' : 'badge-blue'}` }, t.status === 'active' ? 'Active' : 'Done')
+      )
+    ));
+  });
+  page.appendChild(list);
+}
+
+function renderTournamentView(page, t) {
+  page.appendChild(h('button', { style: { background: 'none', border: 'none', color: '#ff6b6b', fontSize: '14px', cursor: 'pointer', marginBottom: '12px', padding: '0' },
+    onClick: () => { tournamentViewId = null; renderTournaments(); } }, '\u2190 Back'));
+
+  page.appendChild(h('div', { style: { marginBottom: '16px' } },
+    h('div', { class: 'page-title', style: { marginBottom: '4px' } }, t.name),
+    h('div', { style: { fontSize: '13px', color: 'var(--muted)' } },
+      `${t.type === 'round-robin' ? 'Round Robin' : 'Single Elimination'} \u00b7 `,
+      h('span', { style: { color: t.status === 'active' ? 'var(--green)' : '#ff6b6b' } }, t.status)
+    )
+  ));
+
+  // Round robin standings
+  if (t.type === 'round-robin') {
+    const standings = {};
+    t.players.forEach(p => { standings[p.id] = { ...p, w: 0, l: 0, pf: 0, pa: 0 }; });
+    t.rounds.forEach(r => r.matches.forEach(m => {
+      if (!m.completed) return;
+      standings[m.player1.id].pf += m.score1; standings[m.player1.id].pa += m.score2;
+      standings[m.player2.id].pf += m.score2; standings[m.player2.id].pa += m.score1;
+      if (m.winnerId === m.player1.id) { standings[m.player1.id].w++; standings[m.player2.id].l++; }
+      else { standings[m.player2.id].w++; standings[m.player1.id].l++; }
+    }));
+    const sorted = Object.values(standings).sort((a, b) => b.w - a.w || (b.pf - b.pa) - (a.pf - a.pa));
+
+    const tbl = h('table', null,
+      h('thead', null, h('tr', null,
+        h('th', null, '#'), h('th', null, 'Player'),
+        h('th', { style: { textAlign: 'center' } }, 'W'), h('th', { style: { textAlign: 'center' } }, 'L'), h('th', { style: { textAlign: 'center' } }, '+/-')
+      )),
+      h('tbody', null, ...sorted.map((s, i) =>
+        h('tr', { style: { borderTop: '1px solid var(--card)' } },
+          h('td', { style: { color: 'var(--dim)' } }, String(i + 1)),
+          h('td', { style: { fontWeight: '600', color: 'white' } }, s.name),
+          h('td', { style: { textAlign: 'center', color: 'var(--green)' } }, String(s.w)),
+          h('td', { style: { textAlign: 'center', color: 'var(--red)' } }, String(s.l)),
+          h('td', { style: { textAlign: 'center', color: s.pf - s.pa > 0 ? 'var(--green)' : s.pf - s.pa < 0 ? 'var(--red)' : 'var(--muted)' } },
+            `${s.pf - s.pa > 0 ? '+' : ''}${s.pf - s.pa}`)
+        )
+      ))
+    );
+    page.appendChild(h('div', { class: 'card mb-16', style: { padding: '14px', overflowX: 'auto' } },
+      h('div', { style: { fontSize: '11px', fontWeight: '700', color: 'var(--dim)', marginBottom: '8px', letterSpacing: '1px' } }, 'STANDINGS'),
+      tbl
+    ));
+  }
+
+  // Rounds
+  t.rounds.forEach((round, ri) => {
+    page.appendChild(h('div', { style: { fontSize: '11px', fontWeight: '700', color: 'var(--dim)', marginBottom: '8px', letterSpacing: '1px' } }, round.name.toUpperCase()));
+    const list = h('div', { class: 'flex-col gap-6 mb-16' });
+    round.matches.forEach((m, mi) => {
+      const playable = !m.completed && m.player1 && m.player2;
+      list.appendChild(h('div', { class: 'card', style: { padding: '12px', cursor: playable ? 'pointer' : 'default' },
+        onClick: playable ? () => showScoreModal(t.id, ri, mi, m) : null },
+        h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+          h('div', null,
+            h('span', { style: { color: m.winnerId === m.player1?.id ? 'var(--green)' : m.player1 ? 'var(--text)' : 'var(--border2)', fontWeight: m.winnerId === m.player1?.id ? '600' : '400' } }, m.player1?.name || 'TBD'),
+            h('span', { style: { color: 'var(--dim)', margin: '0 6px' } }, m.completed ? `${m.score1}\u2014${m.score2}` : 'vs'),
+            h('span', { style: { color: m.winnerId === m.player2?.id ? 'var(--green)' : m.player2 ? 'var(--text)' : 'var(--border2)', fontWeight: m.winnerId === m.player2?.id ? '600' : '400' } }, m.player2?.name || 'TBD')
+          ),
+          playable ? h('span', { class: 'badge badge-blue' }, 'Play') : m.completed ? h('span', { class: 'badge badge-green' }, 'Done') : null
+        )
+      ));
+    });
+    page.appendChild(list);
+  });
+}
+
+// ─── Modals ───
+function closeModal() { document.getElementById('modal-root').innerHTML = ''; }
+
+function showCreateTournament() {
+  const db = loadDB();
+  let name = '', type = 'single-elimination', selected = [];
+
+  const modal = document.getElementById('modal-root');
+  const errEl = h('p', { style: { color: 'var(--red)', fontSize: '13px', display: 'none' } });
+
+  const typeElim = h('button', { class: 'btn btn-secondary active', onClick: () => { type = 'single-elimination'; typeElim.classList.add('active'); typeRR.classList.remove('active'); } }, 'Elimination');
+  const typeRR = h('button', { class: 'btn btn-secondary', onClick: () => { type = 'round-robin'; typeRR.classList.add('active'); typeElim.classList.remove('active'); } }, 'Round Robin');
+
+  const countEl = h('span', null, '0');
+  const playerGrid = h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', maxHeight: '200px', overflowY: 'auto' } });
+  db.players.forEach(p => {
+    const btn = h('button', { class: 'btn btn-secondary', style: { fontSize: '13px', justifyContent: 'flex-start' }, onClick: () => {
+      if (selected.includes(p.id)) { selected = selected.filter(x => x !== p.id); btn.classList.remove('active'); }
+      else { selected.push(p.id); btn.classList.add('active'); }
+      countEl.textContent = selected.length;
+    } }, p.name);
+    playerGrid.appendChild(btn);
+  });
+
+  const content = h('div', { class: 'card modal-sheet slide-up', style: { padding: '20px' }, onClick: e => e.stopPropagation() },
+    h('div', { class: 'sheet-handle' }),
+    h('h3', { style: { fontSize: '18px', fontWeight: '700', color: 'white', marginBottom: '16px' } }, 'New Tournament'),
+    h('div', { class: 'flex-col gap-12' },
+      h('input', { class: 'input', placeholder: 'Tournament name...', onInput: e => { name = e.target.value; } }),
+      h('div', { class: 'grid-2 gap-8' }, typeElim, typeRR),
+      h('div', null,
+        h('label', { style: { fontSize: '12px', color: 'var(--muted)', marginBottom: '8px', display: 'block' } }, 'Players (', countEl, ')'),
+        playerGrid
+      ),
+      errEl,
+      h('div', { class: 'grid-2 gap-8', style: { marginTop: '4px' } },
+        h('button', { class: 'btn btn-secondary', onClick: closeModal }, 'Cancel'),
+        h('button', { class: 'btn btn-primary', onClick: () => {
+          errEl.style.display = 'none';
+          if (!name.trim()) { errEl.textContent = 'Enter a tournament name'; errEl.style.display = 'block'; return; }
+          if (selected.length < 2) { errEl.textContent = 'Select at least 2 players'; errEl.style.display = 'block'; return; }
+
+          const db = loadDB();
+          const players = selected.map(id => { const p = db.players.find(x => x.id === id); return p ? { id: p.id, name: p.name } : null; }).filter(Boolean);
+          let rounds = [];
+
+          if (type === 'round-robin') {
+            const matches = [];
+            for (let i = 0; i < players.length; i++)
+              for (let j = i + 1; j < players.length; j++)
+                matches.push({ matchId: null, player1: players[i], player2: players[j], completed: false, score1: null, score2: null, winnerId: null });
+            rounds = [{ name: 'Round Robin', matches }];
+          } else {
+            const seeded = [...players].sort((a, b) => {
+              const pa = db.players.find(p => p.id === a.id);
+              const pb = db.players.find(p => p.id === b.id);
+              return (pb?.elo || 1000) - (pa?.elo || 1000);
+            });
+            let size = 1; while (size < seeded.length) size *= 2;
+            while (seeded.length < size) seeded.push(null);
+            const rn = { 2: 'Final', 4: 'Semi-Finals', 8: 'Quarter-Finals' };
+            let cur = seeded, rNum = 0;
+            while (cur.length > 1) {
+              const matches = [];
+              for (let i = 0; i < cur.length; i += 2) {
+                const p1 = cur[i], p2 = cur[i + 1];
+                matches.push({ matchId: null, player1: p1, player2: p2, completed: p2 === null, score1: p2 === null ? 1 : null, score2: p2 === null ? 0 : null, winnerId: p2 === null ? p1.id : null });
+              }
+              rounds.push({ name: rn[cur.length] || `Round ${rNum + 1}`, matches });
+              cur = matches.map(() => null); rNum++;
+            }
+          }
+
+          db.tournaments.push({ id: uid(), name, type, players, rounds, status: 'active', createdAt: new Date().toISOString() });
+          saveDB(db);
+          closeModal();
+          renderTournaments();
+        } }, 'Create')
+      )
+    )
+  );
+
+  modal.innerHTML = '';
+  modal.appendChild(h('div', { class: 'modal-overlay', onClick: closeModal }, content));
+}
+
+function showScoreModal(tournamentId, ri, mi, match) {
+  let s1 = '', s2 = '';
+  const modal = document.getElementById('modal-root');
+  const errEl = h('p', { style: { color: 'var(--red)', fontSize: '13px', textAlign: 'center', display: 'none' } });
+
+  const content = h('div', { class: 'card modal-sheet slide-up', style: { padding: '24px' }, onClick: e => e.stopPropagation() },
+    h('div', { class: 'sheet-handle' }),
+    h('h3', { style: { fontSize: '18px', fontWeight: '700', color: 'white', textAlign: 'center', marginBottom: '20px' } },
+      `${match.player1.name} vs ${match.player2.name}`),
+    h('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: '8px', alignItems: 'center', marginBottom: '16px' } },
+      h('div', { style: { textAlign: 'center' } },
+        h('div', { style: { fontSize: '12px', color: 'var(--muted)', marginBottom: '6px' } }, match.player1.name),
+        h('input', { class: 'score-input', type: 'number', inputMode: 'numeric', min: '0', placeholder: '0', onInput: e => { s1 = e.target.value; } })
+      ),
+      h('span', { style: { color: 'var(--border2)', fontSize: '24px', fontWeight: '700', paddingTop: '18px' } }, ':'),
+      h('div', { style: { textAlign: 'center' } },
+        h('div', { style: { fontSize: '12px', color: 'var(--muted)', marginBottom: '6px' } }, match.player2.name),
+        h('input', { class: 'score-input', type: 'number', inputMode: 'numeric', min: '0', placeholder: '0', onInput: e => { s2 = e.target.value; } })
+      )
+    ),
+    errEl,
+    h('div', { class: 'grid-2 gap-8' },
+      h('button', { class: 'btn btn-secondary', onClick: closeModal }, 'Cancel'),
+      h('button', { class: 'btn btn-primary', onClick: () => {
+        errEl.style.display = 'none';
+        const sc1 = Number(s1), sc2 = Number(s2);
+        if (s1 === '' || s2 === '' || sc1 === sc2) { errEl.textContent = 'Enter valid scores'; errEl.style.display = 'block'; return; }
+
+        const db = loadDB();
+        const t = db.tournaments.find(x => x.id === tournamentId);
+        if (!t) return;
+
+        const m = recordMatchResult(db, match.player1.id, match.player2.id, sc1, sc2, tournamentId);
+        if (!m) return;
+
+        const round = t.rounds[ri];
+        const tm = round.matches[mi];
+        const winnerId = sc1 > sc2 ? match.player1.id : match.player2.id;
+        const winner = sc1 > sc2 ? match.player1 : match.player2;
+        tm.completed = true; tm.score1 = sc1; tm.score2 = sc2; tm.winnerId = winnerId; tm.matchId = m.id;
+
+        if (t.type === 'single-elimination' && ri < t.rounds.length - 1) {
+          const nextRound = t.rounds[ri + 1];
+          const nmi = Math.floor(mi / 2);
+          const slot = mi % 2 === 0 ? 'player1' : 'player2';
+          if (nextRound.matches[nmi]) nextRound.matches[nmi][slot] = winner;
+        }
+
+        if (t.rounds.every(r => r.matches.every(x => x.completed))) t.status = 'completed';
+        saveDB(db); updateStats(); closeModal(); renderTournaments();
+      } }, 'Save')
+    )
+  );
+
+  modal.innerHTML = '';
+  modal.appendChild(h('div', { class: 'modal-overlay', onClick: closeModal }, content));
+}
+
+// ─── Export / Import ───
+function exportJSON() {
+  const db = loadDB();
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `pingpong-data-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function importJSON(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (data.players && data.matches) {
+        saveDB(data);
+        updateStats();
+        render();
+        alert('Data imported successfully!');
+      } else { alert('Invalid file format'); }
+    } catch { alert('Failed to parse file'); }
+  };
+  reader.readAsText(file);
+}
+
+// ─── Main render ───
+function render() {
+  updateStats();
+  switch (currentTab) {
+    case 'rankings': renderRankings(); break;
+    case 'match': renderMatch(); break;
+    case 'players': renderPlayers(); break;
+    case 'history': renderHistory(); break;
+    case 'tournaments': renderTournaments(); break;
+    case 'h2h': renderH2H(); break;
+  }
+}
+
+render();
+</script>
+</body>
+</html>
